@@ -1,0 +1,21 @@
+server:
+  port: 8080
+
+osu:
+  # Register an OAuth app at https://osu.ppy.sh/home/account/edit and export these
+  # as environment variables before starting the app.
+  client-id: ${OSU_CLIENT_ID:}
+  client-secret: ${OSU_CLIENT_SECRET:}
+  # Where pipeline artifacts (intermediary command outputs) are stored server-side.
+  workspace-dir: ${OSU_WORKSPACE_DIR:./workspace}
+  # Default local osu! file paths for the local-DB commands (the UI prefills these;
+  # each command can override per-run). Empty by default.
+  paths:
+    db: ${OSU_DB_PATH:}
+    songs: ${OSU_SONGS_PATH:}
+    osu-scores: ${OSU_SCORES_PATH:}
+    mcosu-scores: ${MCOSU_SCORES_PATH:}
+
+logging:
+  level:
+    com.osudev.osutools: INFO

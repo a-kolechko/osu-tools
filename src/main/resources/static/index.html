@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>osu! tools</title>
+    <style>
+        :root { --bg: #1c1719; --panel: #2a2226; --accent: #ff66aa; --text: #f0e6ea; --muted: #b3a3ab; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+        .wrap { max-width: 720px; margin: 0 auto; padding: 3rem 1rem; }
+        h1 { color: var(--accent); }
+        p.sub { color: var(--muted); margin-top: 0; }
+        .tools { display: grid; gap: 1rem; margin-top: 2rem; }
+        a.tool { display: block; background: var(--panel); border: 1px solid #44383e; border-radius: 12px;
+                 padding: 1.25rem 1.5rem; text-decoration: none; color: var(--text); transition: border-color .15s; }
+        a.tool:hover { border-color: var(--accent); }
+        a.tool h2 { margin: 0 0 .35rem; color: var(--accent); font-size: 1.15rem; }
+        a.tool span { color: var(--muted); font-size: .92rem; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>osu! tools</h1>
+    <p class="sub">A small collection of osu! analysis tools.</p>
+    <div class="tools">
+        <a class="tool" href="/ranked-avg-rank.html">
+            <h2>Ranked-Avg-Rank</h2>
+            <span>Average rank &amp; ranked-play rating of your opponents in ranked play.</span>
+        </a>
+        <a class="tool" href="/popular-maps.html">
+            <h2>Popular Maps</h2>
+            <span>Find the most popular beatmaps among players in a rank range, filter &amp; download them.</span>
+        </a>
+    </div>
+</div>
+</body>
+</html>

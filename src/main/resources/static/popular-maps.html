@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Popular Maps</title>
+    <style>
+        :root { --bg:#1c1719; --panel:#2a2226; --panel2:#221b1f; --accent:#ff66aa; --text:#f0e6ea; --muted:#b3a3ab; --ok:#7fd18a; --err:#ff9bb0; }
+        * { box-sizing:border-box; }
+        body { margin:0; font-family:system-ui,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); }
+        .wrap { max-width:1100px; margin:0 auto; padding:1.5rem 1rem 4rem; }
+        a { color:var(--accent); }
+        h1 { color:var(--accent); margin:.2rem 0; }
+        .back { font-size:.85rem; }
+        .layout { display:grid; grid-template-columns:1fr 340px; gap:1.25rem; align-items:start; }
+        @media (max-width:880px){ .layout{ grid-template-columns:1fr; } }
+        .card { background:var(--panel); border:1px solid #3a2f34; border-radius:12px; padding:1rem 1.1rem; margin-bottom:1rem; }
+        .card h2 { margin:0 0 .6rem; font-size:1rem; color:var(--accent); }
+        .card .desc { color:var(--muted); font-size:.82rem; margin:-.3rem 0 .7rem; }
+        label { display:block; font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; margin-bottom:.25rem; }
+        input,select,textarea { width:100%; background:var(--panel2); color:var(--text); border:1px solid #44383e; border-radius:8px; padding:.5rem .55rem; font-size:.95rem; }
+        textarea { resize:vertical; min-height:48px; }
+        .row { display:flex; gap:.6rem; flex-wrap:wrap; }
+        .row > div { flex:1; min-width:90px; margin-bottom:.55rem; }
+        button { background:var(--accent); color:#1c1719; border:none; border-radius:8px; padding:.5rem 1rem; font-weight:600; cursor:pointer; font-size:.92rem; }
+        button.secondary { background:#3a2f34; color:var(--text); }
+        button:disabled { opacity:.55; cursor:default; }
+        .check { display:flex; align-items:center; gap:.4rem; }
+        .check input { width:auto; }
+        .sticky { position:sticky; top:1rem; }
+        .artifact { background:var(--panel2); border:1px solid #3a2f34; border-radius:8px; padding:.5rem .6rem; margin-bottom:.5rem; font-size:.82rem; }
+        .artifact .t { color:var(--accent); font-weight:600; }
+        .artifact .meta { color:var(--muted); font-size:.74rem; margin:.15rem 0; }
+        .artifact .acts { display:flex; gap:.4rem; margin-top:.35rem; }
+        .artifact .acts a, .artifact .acts button { font-size:.72rem; padding:.2rem .5rem; }
+        #jobPanel { white-space:pre-wrap; font-family:ui-monospace,Consolas,monospace; font-size:.76rem; background:#15110f; border-radius:8px; padding:.6rem; max-height:240px; overflow:auto; color:#d8cdd3; }
+        .status { font-weight:700; }
+        .status.RUNNING { color:var(--accent); } .status.SUCCEEDED { color:var(--ok); } .status.FAILED { color:var(--err); }
+        table { width:100%; border-collapse:collapse; font-size:.82rem; margin-top:.5rem; }
+        th,td { text-align:left; padding:.3rem .5rem; border-bottom:1px solid #3a2f34; }
+        .muted { color:var(--muted); }
+        .pill { display:inline-block; font-size:.7rem; background:#3a2f34; border-radius:6px; padding:.05rem .4rem; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="back"><a href="/">← all tools</a></div>
+    <h1>Popular Maps</h1>
+    <p class="muted">Chain commands by picking a previous step's output as the next step's input — no re-uploading.</p>
+
+    <div class="layout">
+        <div>
+            <!-- local osu! file paths (shared by the local-DB commands below) -->
+            <div class="card">
+                <h2>Local osu! files</h2>
+                <div class="desc">Used by analyze / missing / enrich. The server reads these paths directly (it runs on your machine). Prefilled from config; edit as needed.</div>
+                <label>osu!.db path</label><input type="text" id="cfg-db" placeholder="D:\osu!\osu!.db">
+                <div style="height:.4rem"></div>
+                <label>Songs folder</label><input type="text" id="cfg-songs" placeholder="D:\osu!\Songs">
+                <div class="row" style="margin-top:.4rem">
+                    <div><label>osu! scores.db (enrich)</label><input type="text" id="cfg-osuScores"></div>
+                    <div><label>McOsu scores.db (enrich)</label><input type="text" id="cfg-mcosuScores"></div>
+                </div>
+            </div>
+
+            <!-- 1. Fetch players -->
+            <div class="card">
+                <h2>1 · Fetch players</h2>
+                <div class="desc">Players within a global-rank range, across countries.</div>
+                <div class="row">
+                    <div><label>Min rank</label><input type="number" id="fp-min" value="1" min="1"></div>
+                    <div><label>Max rank</label><input type="number" id="fp-max" value="100" min="1"></div>
+                    <div><label>Countries (optional, e.g. US,JP)</label><input type="text" id="fp-countries" placeholder="all"></div>
+                </div>
+                <button onclick="fetchPlayers()">Fetch players</button>
+            </div>
+
+            <!-- 2. Fetch scores -->
+            <div class="card">
+                <h2>2 · Fetch scores → popularity</h2>
+                <div class="desc">Top-100 scores of each player, aggregated into beatmap popularity.</div>
+                <label>Players artifact</label>
+                <select id="fs-input" data-types="PLAYERS"></select>
+                <div style="margin-top:.6rem"><button onclick="fetchScores()">Fetch scores</button></div>
+            </div>
+
+            <!-- 3. Filter -->
+            <div class="card">
+                <h2>3 · Filter</h2>
+                <div class="desc">Filter a popularity / analysis / pp-index artifact by mods &amp; metrics.</div>
+                <label>Input artifact</label>
+                <select id="ft-input" data-types="POPULARITY,FILTERED,ANALYSIS,PPINDEX,ENRICHED,MISSING"></select>
+                <div class="row" style="margin-top:.55rem">
+                    <div><label>Mods (comma)</label><input type="text" id="ft-mods" value="NM"></div>
+                    <div><label>Sort</label><select id="ft-sort">
+                        <option>players</option><option>tech</option><option>stars</option>
+                        <option>stream</option><option>stamina</option><option>bpm</option><option>ppindex</option>
+                    </select></div>
+                </div>
+                <div class="row">
+                    <div><label>BPM min</label><input type="number" id="ft-bpmMin"></div>
+                    <div><label>BPM max</label><input type="number" id="ft-bpmMax"></div>
+                    <div><label>Star min</label><input type="number" step="0.1" id="ft-starMin"></div>
+                    <div><label>Star max</label><input type="number" step="0.1" id="ft-starMax"></div>
+                </div>
+                <div class="row">
+                    <div><label>Min stream ratio</label><input type="number" step="0.01" id="ft-minStreamRatio"></div>
+                    <div><label>Min stamina</label><input type="number" step="0.1" id="ft-minStamina"></div>
+                    <div><label>Min tech</label><input type="number" step="0.01" id="ft-minTech"></div>
+                    <div><label>Min pp-index</label><input type="number" step="0.01" id="ft-minPpIndex"></div>
+                </div>
+                <label>Exclude beatmap IDs (whitespace/comma separated)</label>
+                <textarea id="ft-exclude" placeholder="optional"></textarea>
+                <div class="check" style="margin:.5rem 0"><input type="checkbox" id="ft-pretty"><label style="margin:0">also produce pretty text</label></div>
+                <button onclick="runFilter()">Filter</button>
+                <span id="ft-result" class="muted"></span>
+            </div>
+
+            <!-- 4. Download -->
+            <div class="card">
+                <h2>4 · Download beatmapsets</h2>
+                <div class="desc">Download .osz for a popularity / filtered / missing artifact, then grab them as a zip.</div>
+                <label>Input artifact</label>
+                <select id="dl-input" data-types="POPULARITY,FILTERED,MISSING,ENRICHED,ANALYSIS,PPINDEX"></select>
+                <div style="margin-top:.6rem"><button onclick="runDownload()">Download</button></div>
+            </div>
+
+            <!-- 5. Analyze local -->
+            <div class="card">
+                <h2>5 · Analyze local library</h2>
+                <div class="desc">Stream/stamina/tech metrics for every std map in your osu!.db within a star range (no input needed).</div>
+                <div class="row">
+                    <div><label>Star min</label><input type="number" step="0.1" id="al-starMin"></div>
+                    <div><label>Star max</label><input type="number" step="0.1" id="al-starMax"></div>
+                </div>
+                <button onclick="runAnalyzeLocal()">Analyze local</button>
+            </div>
+
+            <!-- pp-index -->
+            <div class="card">
+                <h2>· pp-index (local library)</h2>
+                <div class="desc">Per-map pp-efficiency: 99% FC pp vs a fitted pp-for-star baseline, for std maps in a star range. <em>Approximate difficulty/pp estimate (see README).</em></div>
+                <div class="row">
+                    <div><label>Star min</label><input type="number" step="0.1" id="pi-starMin"></div>
+                    <div><label>Star max</label><input type="number" step="0.1" id="pi-starMax"></div>
+                    <div><label>Mods</label><input type="text" id="pi-mods" value="NM"></div>
+                </div>
+                <button onclick="runPpIndex()">Compute pp-index</button>
+            </div>
+
+            <!-- 6. Analyze -->
+            <div class="card">
+                <h2>6 · Analyze (enrich an artifact)</h2>
+                <div class="desc">Add stream/stamina/tech metrics to a popularity/filtered artifact using local .osu files.</div>
+                <label>Input artifact</label>
+                <select id="an-input" data-types="POPULARITY,FILTERED,MISSING,ENRICHED,PPINDEX"></select>
+                <div class="row" style="margin-top:.5rem">
+                    <div><label>Min player count (optional)</label><input type="number" id="an-minPlaycount"></div>
+                </div>
+                <button onclick="runAnalyze()">Analyze</button>
+            </div>
+
+            <!-- 7. Missing -->
+            <div class="card">
+                <h2>7 · Missing locally</h2>
+                <div class="desc">Maps from an artifact that are not in your osu!.db.</div>
+                <label>Input artifact</label>
+                <select id="ms-input" data-types="POPULARITY,FILTERED,ANALYSIS,PPINDEX,ENRICHED"></select>
+                <div style="margin-top:.6rem"><button onclick="runMissing()">Find missing</button></div>
+            </div>
+
+            <!-- 8. Enrich -->
+            <div class="card">
+                <h2>8 · Enrich with local scores</h2>
+                <div class="desc">Attach your local osu!/McOsu scores to a maps artifact (uses scores.db paths above).</div>
+                <label>Input artifact</label>
+                <select id="en-input" data-types="POPULARITY,FILTERED,ANALYSIS,PPINDEX,MISSING"></select>
+                <div style="margin-top:.6rem"><button onclick="runEnrich()">Enrich</button></div>
+            </div>
+
+            <!-- user map scores -->
+            <div class="card">
+                <h2>· User map scores</h2>
+                <div class="desc">All scores a user set on one beatmap (standalone lookup).</div>
+                <div class="row">
+                    <div><label>Beatmap ID</label><input type="number" id="ums-beatmap"></div>
+                    <div><label>User ID</label><input type="number" id="ums-user"></div>
+                    <div><label>Mode (optional)</label><input type="text" id="ums-mode" placeholder="osu"></div>
+                </div>
+                <button onclick="runUserMapScores()">Look up</button>
+                <div id="ums-result"></div>
+            </div>
+        </div>
+
+        <!-- side panel -->
+        <div class="sticky">
+            <div class="card">
+                <h2>Job progress</h2>
+                <div><span id="job-cmd" class="muted"></span> <span id="job-status" class="status"></span></div>
+                <div id="job-prog" class="muted" style="font-size:.8rem"></div>
+                <div id="jobPanel"></div>
+            </div>
+            <div class="card">
+                <h2>Artifacts <button class="secondary" style="float:right;font-size:.7rem;padding:.2rem .5rem" onclick="refreshArtifacts()">↻</button></h2>
+                <div id="artifacts"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let ARTIFACTS = [];
+
+async function api(method, path, body) {
+    const opt = { method, headers: {} };
+    if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    const res = await fetch('/api/popular-maps' + path, opt);
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!res.ok) throw new Error((data && (data.detail || data.title || data.error)) || ('HTTP ' + res.status));
+    return data;
+}
+
+function fmtSize(b) { return b < 1024 ? b + ' B' : b < 1048576 ? (b/1024).toFixed(1)+' KB' : (b/1048576).toFixed(1)+' MB'; }
+function num(id) { const v = document.getElementById(id).value; return v === '' ? null : Number(v); }
+
+async function refreshArtifacts() {
+    ARTIFACTS = await api('GET', '/artifacts');
+    // repopulate selects
+    document.querySelectorAll('select[data-types]').forEach(sel => {
+        const types = sel.dataset.types.split(',');
+        const prev = sel.value;
+        sel.innerHTML = '';
+        const matches = ARTIFACTS.filter(a => types.includes(a.type));
+        if (!matches.length) { const o = document.createElement('option'); o.value=''; o.textContent='(none yet)'; sel.appendChild(o); }
+        for (const a of matches) {
+            const o = document.createElement('option');
+            o.value = a.id;
+            o.textContent = `[${a.type}] ${a.label}`;
+            sel.appendChild(o);
+        }
+        if (matches.some(a => a.id === prev)) sel.value = prev;
+    });
+    // render list
+    const el = document.getElementById('artifacts');
+    if (!ARTIFACTS.length) { el.innerHTML = '<span class="muted" style="font-size:.8rem">No artifacts yet.</span>'; return; }
+    el.innerHTML = ARTIFACTS.map(a => {
+        const dl = a.type === 'DOWNLOAD_DIR'
+            ? `<a href="/api/popular-maps/artifacts/${a.id}/zip">zip</a>`
+            : `<a href="/api/popular-maps/artifacts/${a.id}/download">download</a>`;
+        return `<div class="artifact">
+            <div><span class="t">${a.type}</span> <span class="pill">${a.sourceCommand}</span></div>
+            <div>${a.label}</div>
+            <div class="meta">${fmtSize(a.sizeBytes)} · ${new Date(a.createdAt).toLocaleString()}</div>
+            <div class="acts">${dl} <button class="secondary" onclick="delArtifact('${a.id}')">delete</button></div>
+        </div>`;
+    }).join('');
+}
+
+async function delArtifact(id) { await api('DELETE', '/artifacts/' + id); refreshArtifacts(); }
+
+let pollTimer = null;
+function pollJob(jobId, cmd) {
+    document.getElementById('job-cmd').textContent = cmd;
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+        let v;
+        try { v = await api('GET', '/jobs/' + jobId); } catch (e) { return; }
+        const st = document.getElementById('job-status');
+        st.textContent = v.status; st.className = 'status ' + v.status;
+        document.getElementById('job-prog').textContent = v.total ? `${v.current}/${v.total}` : '';
+        const panel = document.getElementById('jobPanel');
+        panel.textContent = v.log.join('\n');
+        panel.scrollTop = panel.scrollHeight;
+        if (v.status === 'SUCCEEDED' || v.status === 'FAILED') {
+            clearInterval(pollTimer); pollTimer = null;
+            refreshArtifacts();
+        }
+    }, 1000);
+}
+
+async function fetchPlayers() {
+    const countriesRaw = document.getElementById('fp-countries').value.trim();
+    const countries = countriesRaw ? countriesRaw.split(',').map(s=>s.trim()).filter(Boolean) : null;
+    const r = await api('POST', '/fetch-players', { minRank: num('fp-min'), maxRank: num('fp-max'), countries });
+    pollJob(r.jobId, 'fetch-players');
+}
+
+async function fetchScores() {
+    const input = document.getElementById('fs-input').value;
+    if (!input) return alert('Pick a players artifact first.');
+    const r = await api('POST', '/fetch-scores', { playersArtifactId: input });
+    pollJob(r.jobId, 'fetch-scores');
+}
+
+async function runFilter() {
+    const input = document.getElementById('ft-input').value;
+    if (!input) return alert('Pick an input artifact first.');
+    const mods = document.getElementById('ft-mods').value.split(',').map(s=>s.trim()).filter(Boolean);
+    const exRaw = document.getElementById('ft-exclude').value.trim();
+    const excludedIds = exRaw ? exRaw.split(/[\s,]+/).map(Number).filter(n=>!isNaN(n)) : [];
+    const body = {
+        inputArtifactId: input, mods, sort: document.getElementById('ft-sort').value,
+        bpmMin: num('ft-bpmMin'), bpmMax: num('ft-bpmMax'),
+        minStreamRatio: num('ft-minStreamRatio'), minStamina: num('ft-minStamina'),
+        minTech: num('ft-minTech'), minPpIndex: num('ft-minPpIndex'),
+        starMin: num('ft-starMin'), starMax: num('ft-starMax'),
+        excludedIds, pretty: document.getElementById('ft-pretty').checked
+    };
+    const res = await api('POST', '/filter', body);
+    document.getElementById('ft-result').textContent = ` ${res.before} → ${res.after} maps`;
+    refreshArtifacts();
+}
+
+async function runDownload() {
+    const input = document.getElementById('dl-input').value;
+    if (!input) return alert('Pick an input artifact first.');
+    const r = await api('POST', '/download', { inputArtifactId: input });
+    pollJob(r.jobId, 'download');
+}
+
+async function runUserMapScores() {
+    const beatmapId = num('ums-beatmap'), userId = num('ums-user');
+    const mode = document.getElementById('ums-mode').value.trim() || null;
+    if (!beatmapId || !userId) return alert('Enter beatmap and user IDs.');
+    const res = await api('POST', '/user-map-scores', { beatmapId, userId, mode });
+    const rows = res.scores.map(s => `<tr>
+        <td>${s.rank ?? '-'}</td><td>${(s.accuracy*100).toFixed(2)}%</td>
+        <td>${s.pp != null ? s.pp.toFixed(1) : '-'}</td><td>${s.maxCombo ?? '-'}x</td>
+        <td>${(s.mods && s.mods.length) ? s.mods.join('') : 'NM'}</td><td class="muted">${s.createdAt ?? ''}</td></tr>`).join('');
+    document.getElementById('ums-result').innerHTML = res.scores.length
+        ? `<table><tr><th>Rank</th><th>Acc</th><th>pp</th><th>Combo</th><th>Mods</th><th>Date</th></tr>${rows}</table>`
+        : '<p class="muted">No scores found.</p>';
+    refreshArtifacts();
+}
+
+async function loadConfig() {
+    try {
+        const c = await api('GET', '/config');
+        if (c.db) document.getElementById('cfg-db').value = c.db;
+        if (c.songs) document.getElementById('cfg-songs').value = c.songs;
+        if (c.osuScores) document.getElementById('cfg-osuScores').value = c.osuScores;
+        if (c.mcosuScores) document.getElementById('cfg-mcosuScores').value = c.mcosuScores;
+    } catch (e) { /* config endpoint optional */ }
+}
+
+function cfg(id) { return document.getElementById(id).value.trim(); }
+
+async function runAnalyzeLocal() {
+    const dbPath = cfg('cfg-db'), songsPath = cfg('cfg-songs');
+    if (!dbPath || !songsPath) return alert('Set osu!.db and Songs paths above.');
+    const r = await api('POST', '/analyze-local', { dbPath, songsPath, starMin: num('al-starMin'), starMax: num('al-starMax') });
+    pollJob(r.jobId, 'analyze-local');
+}
+
+async function runAnalyze() {
+    const input = document.getElementById('an-input').value;
+    if (!input) return alert('Pick an input artifact first.');
+    const dbPath = cfg('cfg-db'), songsPath = cfg('cfg-songs');
+    if (!dbPath || !songsPath) return alert('Set osu!.db and Songs paths above.');
+    const r = await api('POST', '/analyze', { inputArtifactId: input, dbPath, songsPath, minPlaycount: num('an-minPlaycount') });
+    pollJob(r.jobId, 'analyze');
+}
+
+async function runMissing() {
+    const input = document.getElementById('ms-input').value;
+    if (!input) return alert('Pick an input artifact first.');
+    const dbPath = cfg('cfg-db');
+    if (!dbPath) return alert('Set osu!.db path above.');
+    const r = await api('POST', '/missing', { inputArtifactId: input, dbPath });
+    pollJob(r.jobId, 'missing');
+}
+
+async function runEnrich() {
+    const input = document.getElementById('en-input').value;
+    if (!input) return alert('Pick an input artifact first.');
+    const dbPath = cfg('cfg-db');
+    if (!dbPath) return alert('Set osu!.db path above.');
+    const osuScoresPath = cfg('cfg-osuScores') || null, mcosuScoresPath = cfg('cfg-mcosuScores') || null;
+    if (!osuScoresPath && !mcosuScoresPath) return alert('Set an osu! or McOsu scores.db path above.');
+    const r = await api('POST', '/enrich', { inputArtifactId: input, dbPath, osuScoresPath, mcosuScoresPath });
+    pollJob(r.jobId, 'enrich');
+}
+
+async function runPpIndex() {
+    const dbPath = cfg('cfg-db'), songsPath = cfg('cfg-songs');
+    if (!dbPath || !songsPath) return alert('Set osu!.db and Songs paths above.');
+    const r = await api('POST', '/pp-index', { dbPath, songsPath, starMin: num('pi-starMin'), starMax: num('pi-starMax'), mods: document.getElementById('pi-mods').value.trim() || 'NM' });
+    pollJob(r.jobId, 'pp-index');
+}
+
+loadConfig();
+refreshArtifacts();
+</script>
+</body>
+</html>
